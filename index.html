@@ -1,3 +1,95 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Blackjack Pro Trainer</title>
+    <style>
+        :root { --green: #1a472a; --gold: #ffd700; --card-white: #fdfdfd; }
+        html, body { height: 100dvh; margin: 0; padding: 0; overflow: hidden; background: #0b1a10; position: fixed; width: 100%; }
+        body { font-family: -apple-system, system-ui, sans-serif; color: white; display: flex; flex-direction: column; }
+        
+        #header { display: grid; grid-template-columns: repeat(4, 1fr); background: #000; padding: 8px; font-size: 0.7rem; border-bottom: 1px solid #333; }
+        #main-game { display: flex; flex-grow: 1; position: relative; height: 55%; }
+        
+        #discard-tray-container { width: 22px; background: rgba(0,0,0,0.4); border-right: 1px solid #444; display: flex; flex-direction: column-reverse; }
+        #discard-fill { width: 100%; background: var(--gold); opacity: 0.6; transition: height 0.4s; }
+        
+        #table { flex-grow: 1; display: flex; flex-direction: column; justify-content: space-around; background: radial-gradient(#2e7d32 0%, #0b1a10 100%); padding: 10px; text-align: center; }
+        .score-badge { background: rgba(0,0,0,0.7); padding: 3px 8px; border-radius: 10px; font-size: 0.75rem; color: var(--gold); margin-bottom: 5px; display: inline-block; }
+        .hand { display: flex; justify-content: center; gap: 5px; min-height: 85px; align-items: center; }
+        
+        .card { width: 52px; height: 78px; background: var(--card-white); color: black; border-radius: 5px; display: flex; flex-direction: column; justify-content: space-between; padding: 5px; font-weight: bold; font-size: 1rem; box-shadow: 2px 2px 6px rgba(0,0,0,0.5); box-sizing: border-box; }
+        .new-card { animation: dealCard 0.4s ease-out; }
+        @keyframes dealCard { from { transform: translateY(-300px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .red { color: #d32f2f; }
+        
+        #feedback { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.95); border: 2px solid var(--gold); padding: 20px; border-radius: 15px; z-index: 1000; display: none; font-weight: bold; font-size: 1.2rem; text-align: center; min-width: 60%; }
+        
+        #ui-bottom { background: #1a1a1a; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid #333; }
+        
+        #count-display-area { background: #000; padding: 5px; display: flex; justify-content: center; align-items: center; gap: 15px; border-bottom: 1px solid #222; }
+        #count-info { display: none; font-size: 0.8rem; color: var(--gold); font-weight: bold; }
+        
+        .bet-row { display: flex; justify-content: center; align-items: center; gap: 20px; padding: 8px; }
+        .main-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px; }
+        
+        button { border: none; border-radius: 6px; font-weight: bold; text-transform: uppercase; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .btn-action { background: var(--gold); color: #000; padding: 14px 0; font-size: 0.75rem; }
+        .btn-bet { background: #333; color: white; width: 40px; height: 40px; border-radius: 50%; border: 1px solid #555; }
+        #btn-deal { grid-column: span 4; background: #2e7d32; color: white; padding: 16px; font-size: 1.1rem; margin-top: 4px; }
+        
+        .btn-toggle { background: #444; color: #fff; font-size: 0.6rem; padding: 4px 10px; border-radius: 4px; }
+        button:disabled { background: #222 !important; color: #555 !important; }
+    </style>
+</head>
+<body>
+
+<div id="header">
+    <div>$:<span id="balance">1000</span></div>
+    <div>ACC:<span id="accuracy-val">100</span>%</div>
+    <div>DEC:<span id="deck-p">100%</span></div>
+    <div>MOV:<span id="total-moves">0</span></div>
+</div>
+
+<div id="main-game">
+    <div id="discard-tray-container"><div id="discard-fill" style="height: 0%;"></div></div>
+    <div id="table">
+        <div id="feedback"></div>
+        <div id="dealer-area">
+            <span class="score-badge" id="dealer-score-label">BANCO: 0</span>
+            <div id="dealer-hand" class="hand"></div>
+        </div>
+        <div id="player-hands-container">
+            <span class="score-badge" id="player-score-label-0">PLAYER: 0</span>
+            <div id="hand-0" class="hand"></div>
+        </div>
+    </div>
+</div>
+
+<div id="ui-bottom">
+    <div id="count-display-area">
+        <div id="count-info">
+            RUNNING: <span id="rc-val">0</span> | TRUE: <span id="tc-val">0</span>
+        </div>
+        <button class="btn-toggle" onclick="toggleCount()">MOSTRA CONTEGGIO</button>
+    </div>
+
+    <div class="bet-row">
+        <button class="btn-bet" onclick="changeBet(-5)">-5</button>
+        <div style="font-size: 1rem;">PUNTA: <b style="color:var(--gold)">$<span id="current-bet">5</span></b></div>
+        <button class="btn-bet" onclick="changeBet(5)">+5</button>
+    </div>
+    
+    <div class="main-controls">
+        <button id="btn-hit" class="btn-action" onclick="handleAction('H')">Hit</button>
+        <button id="btn-stand" class="btn-action" onclick="handleAction('S')">Stand</button>
+        <button id="btn-double" class="btn-action" onclick="handleAction('D')">Double</button>
+        <button id="btn-split" class="btn-action" onclick="handleAction('P')">Split</button>
+        <button id="btn-deal" onclick="startHand()">DISTRIBUISCI</button>
+    </div>
+</div>
+
 <script>
     let deck = [], discardedCount = 0, runningCount = 0, balance = 1000, currentBet = 5;
     let hands = [], dealerCards = [], currentHandIdx = 0, totalMoves = 0, correctMoves = 0, isDealing = false;
@@ -9,11 +101,29 @@
         deck.sort(() => Math.random() - 0.5); 
         discardedCount = 0; runningCount = 0; 
         updateDiscardTray();
+        updateCountUI();
     }
 
-    function changeBet(v) { 
-        if(!isDealing) { currentBet = Math.max(5, currentBet + v); document.getElementById('current-bet').innerText = currentBet; } 
+    function toggleCount() {
+        const info = document.getElementById('count-info');
+        const btn = document.querySelector('.btn-toggle');
+        if (info.style.display === 'none' || info.style.display === '') {
+            info.style.display = 'block';
+            btn.innerText = 'NASCONDI';
+        } else {
+            info.style.display = 'none';
+            btn.innerText = 'MOSTRA CONTEGGIO';
+        }
     }
+
+    function updateCountUI() {
+        const remainingDecks = Math.max(0.5, (312 - discardedCount) / 52);
+        const trueCount = Math.floor(runningCount / remainingDecks);
+        document.getElementById('rc-val').innerText = runningCount;
+        document.getElementById('tc-val').innerText = trueCount;
+    }
+
+    function changeBet(v) { if(!isDealing) { currentBet = Math.max(5, currentBet + v); document.getElementById('current-bet').innerText = currentBet; } }
 
     function updateDiscardTray() {
         const pct = (discardedCount / 312) * 100;
@@ -31,17 +141,12 @@
         return { total: v, isSoft: soft };
     }
 
-    // Funzione di aggiornamento etichette sicura
     function updateScoreLabels() {
         const d = getScore(dealerCards);
         document.getElementById('dealer-score-label').innerText = `D: ${d.isSoft ? 'S'+d.total : d.total}`;
-        
         hands.forEach((h, i) => {
             const label = document.getElementById(`player-score-label-${i}`);
-            if(label) { 
-                const p = getScore(h.cards); 
-                label.innerText = `P: ${p.isSoft ? 'S'+p.total : p.total}`; 
-            }
+            if(label) { const p = getScore(h.cards); label.innerText = `P: ${p.isSoft ? 'S'+p.total : p.total}`; }
         });
     }
 
@@ -49,15 +154,16 @@
         const div = document.createElement('div');
         div.className = `card new-card ${['♥','♦'].includes(card.s) ? 'red' : ''}`;
         div.innerHTML = `<div>${card.v}</div><div style="align-self:flex-end">${card.s}</div>`;
-        document.getElementById(containerId).appendChild(div);
+        const container = document.getElementById(containerId);
+        if(container) container.appendChild(div);
         
-        // Conteggio Hi-Lo
         if(['2','3','4','5','6'].includes(card.v)) runningCount++;
         if(['10','J','Q','K','A'].includes(card.v)) runningCount--;
         
         discardedCount++; 
         updateDiscardTray();
-        updateScoreLabels(); // Chiamata sicura
+        updateCountUI();
+        updateScoreLabels();
     }
 
     function getStrategy(pHand, dCard) {
@@ -95,23 +201,14 @@
         if(isDealing || !hands[currentHandIdx]) return;
         const h = hands[currentHandIdx];
         const correct = getStrategy(h.cards, dealerCards[0]);
-        
         totalMoves++;
         if(act === correct || (act === 'H' && correct === 'D' && h.cards.length > 2)) correctMoves++;
         else showStatus(`ERR! CORRETTO: ${correct}`);
         
-        if(act === 'H') { 
-            await dealToPlayer(currentHandIdx); 
-            if(getScore(h.cards).total >= 21) nextHand(); 
-        }
+        if(act === 'H') { await dealToPlayer(currentHandIdx); if(getScore(h.cards).total >= 21) nextHand(); }
         else if(act === 'S') nextHand();
-        else if(act === 'D') { 
-            balance -= h.bet; h.bet *= 2; 
-            await dealToPlayer(currentHandIdx); 
-            nextHand(); 
-        }
+        else if(act === 'D') { balance -= h.bet; h.bet *= 2; await dealToPlayer(currentHandIdx); nextHand(); }
         else if(act === 'P') split();
-        
         updateStatsUI();
         updateButtons();
     }
@@ -120,64 +217,28 @@
         if(isDealing) return;
         if(balance < currentBet) return alert("Saldo insufficiente");
         if(deck.length < 60) initDeck();
-        
-        isDealing = true;
-        balance -= currentBet;
-        
-        // Reset Tavolo
+        isDealing = true; balance -= currentBet;
         document.getElementById('dealer-hand').innerHTML = '';
         document.getElementById('player-hands-container').innerHTML = '<span class="score-badge" id="player-score-label-0">P: 0</span><div id="hand-0" class="hand"></div>';
-        
-        dealerCards = []; 
-        hands = [{cards: [], bet: currentBet}]; 
-        currentHandIdx = 0;
-
+        dealerCards = []; hands = [{cards: [], bet: currentBet}]; currentHandIdx = 0;
         await dealToPlayer(0); await sleep(600);
         await dealToDealer(); await sleep(600);
         await dealToPlayer(0);
-        
         if(getScore(hands[0].cards).total === 21) {
-            balance += currentBet * 2.5;
-            await sleep(800);
-            showStatus("BLACKJACK!", "#ffd700");
-            finish();
-        } else {
-            isDealing = false;
-            updateButtons();
-        }
+            balance += currentBet * 2.5; await sleep(800);
+            showStatus("BLACKJACK!", "#ffd700"); finish();
+        } else { isDealing = false; updateButtons(); }
     }
 
-    async function dealToPlayer(i) { 
-        if(deck.length === 0) initDeck();
-        const c = deck.pop(); 
-        hands[i].cards.push(c); 
-        addCardToDOM(`hand-${i}`, c); 
-    }
-
-    async function dealToDealer() { 
-        if(deck.length === 0) initDeck();
-        const c = deck.pop(); 
-        dealerCards.push(c); 
-        addCardToDOM('dealer-hand', c); 
-    }
-
+    async function dealToPlayer(i) { const c = deck.pop(); hands[i].cards.push(c); addCardToDOM(`hand-${i}`, c); }
+    async function dealToDealer() { const c = deck.pop(); dealerCards.push(c); addCardToDOM('dealer-hand', c); }
     function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-    function nextHand() {
-        currentHandIdx++;
-        if(currentHandIdx >= hands.length) dealerTurn();
-        else updateButtons();
-    }
+    function nextHand() { currentHandIdx++; if(currentHandIdx >= hands.length) dealerTurn(); else updateButtons(); }
 
     async function dealerTurn() {
-        isDealing = true;
-        updateButtons();
-        while(getScore(dealerCards).total < 17) {
-            await sleep(700);
-            await dealToDealer();
-        }
-        await sleep(1200);
-        
+        isDealing = true; updateButtons();
+        while(getScore(dealerCards).total < 17) { await sleep(700); await dealToDealer(); }
+        await sleep(1500);
         const dV = getScore(dealerCards).total;
         hands.forEach(h => {
             const pV = getScore(h.cards).total;
@@ -192,36 +253,25 @@
     function split() {
         const h = hands[currentHandIdx];
         if(h.cards.length !== 2) return;
-        
         balance -= h.bet;
         const card2 = h.cards.pop();
         const newIdx = hands.length;
-        
         const container = document.getElementById('player-hands-container');
         const newHandDiv = document.createElement('div');
         newHandDiv.innerHTML = `<span class="score-badge" id="player-score-label-${newIdx}">P: 0</span><div id="hand-${newIdx}" class="hand"></div>`;
         container.appendChild(newHandDiv);
-        
         hands.push({cards: [card2], bet: h.bet});
-        
         document.getElementById(`hand-${currentHandIdx}`).innerHTML = '';
         addCardToDOM(`hand-${currentHandIdx}`, h.cards[0]);
         addCardToDOM(`hand-${newIdx}`, card2);
         updateButtons();
     }
 
-    function finish() {
-        isDealing = false;
-        updateStatsUI();
-        updateButtons();
-    }
-
+    function finish() { isDealing = false; updateStatsUI(); updateButtons(); }
     function updateStatsUI() {
         document.getElementById('balance').innerText = balance;
         document.getElementById('total-moves').innerText = totalMoves;
-        if(totalMoves > 0) {
-            document.getElementById('accuracy-val').innerText = Math.round((correctMoves/totalMoves)*100);
-        }
+        if(totalMoves > 0) document.getElementById('accuracy-val').innerText = Math.round((correctMoves/totalMoves)*100);
     }
 
     function updateButtons() {
@@ -229,7 +279,6 @@
         document.getElementById('btn-deal').disabled = isDealing || (hands.length > 0 && currentHandIdx < hands.length);
         document.getElementById('btn-hit').disabled = !canPlay;
         document.getElementById('btn-stand').disabled = !canPlay;
-        
         if(canPlay) {
             const h = hands[currentHandIdx];
             document.getElementById('btn-double').disabled = h.cards.length !== 2;
@@ -250,3 +299,5 @@
     updateStatsUI();
     updateButtons();
 </script>
+</body>
+</html>
